@@ -1,8 +1,10 @@
 {
-  "key.categories.pingnametags.general": "Ping Nametags",
+  "key.category.pingnametags.general": "Ping Nametags",
   "key.pingnametags.toggle": "Toggle Ping Nametags",
+  "message.pingnametags.toggled": "Ping Nametags: %s",
+
   "config.pingnametags.title": "Ping Nametags",
-  "config.pingnametags.keyCategory": "Ping Nametags",
+  "config.pingnametags.category.general": "General",
 
   "config.pingnametags.enabled": "Enabled",
   "config.pingnametags.enabled.description": "Whether ping nametags are enabled or not.",
@@ -14,7 +16,6 @@
   "config.pingnametags.pingTextPosition.description": "The position of the ping text placed next to the name.",
 
   "config.pingnametags.pingTextFormatString": "Ping Text Format String",
-  "config.pingnametags.pingTextFormatString.description": "The format string for ping text.",
-
-  "key.category.pingnametags.keycategory": "Ping Nametags"
+  "config.pingnametags.pingTextFormatString.description": "The format string for ping text. Must include a %%d, which will be replaced dynamically by the actual ping value.",
+  "config.pingnametags.pingTextFormatString.error": "Format string must contain exactly one %%d and no other format specifiers."
 }

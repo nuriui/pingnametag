@@ -1,28 +1,22 @@
 package dev.teashoe.pingnametags.mixin;
 
 import com.mojang.authlib.GameProfile;
-import dev.teashoe.pingnametags.colors.PingColors;
+import dev.teashoe.pingnametags.LatencyTextCache;
+import dev.teashoe.pingnametags.TabListIndex;
 import dev.teashoe.pingnametags.config.PingNametagsConfig;
 import dev.teashoe.pingnametags.config.PingNametagsConfigManager;
+import dev.teashoe.pingnametags.config.PingTextPosition;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.Style;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import oshi.util.tuples.Pair;
-
-import java.util.Collection;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
 
 @Mixin(EntityRenderer.class)
 public class PingNametagsRenderMixin {
@@ -39,52 +33,26 @@ public class PingNametagsRenderMixin {
         }
 
         GameProfile gameProfile = abstractClientPlayer.getGameProfile();
-        String playerName = gameProfile.name();
-        UUID id = gameProfile.id();
 
-        Minecraft client = Minecraft.getInstance();
-        ClientPacketListener connection = client.getConnection();
+        ClientPacketListener connection = Minecraft.getInstance().getConnection();
         if (connection == null) {
             return;
         }
-        Collection<PlayerInfo> playerList = connection.getOnlinePlayers();
 
-        Optional<PlayerInfo> exactMatchEntry = Optional.ofNullable(connection.getPlayerInfo(id));
-
-        List<PlayerInfo> fakeEntries = playerList.stream()
-                .filter(playerInfo -> {
-                    Component displayName = playerInfo.getTabListDisplayName();
-                    if (displayName == null) {
-                        return false;
-                    }
-                    return displayName.getString().equals(playerName);
-                })
-                .toList();
-
-        PlayerInfo selectedEntry;
-        if (fakeEntries.size() == 1) {
-            selectedEntry = fakeEntries.get(0);
-        } else {
-            if (exactMatchEntry.isEmpty()) {
-                return;
-            }
-            selectedEntry = exactMatchEntry.get();
+        PlayerInfo selectedEntry = TabListIndex.findUniqueByDisplayName(gameProfile.name());
+        if (selectedEntry == null) {
+            selectedEntry = connection.getPlayerInfo(gameProfile.id());
+        }
+        if (selectedEntry == null) {
+            return;
         }
 
-        int latency = selectedEntry.getLatency();
+        PingTextPosition position = config.getPingTextPosition();
+        Component latencyText = LatencyTextCache.get(selectedEntry.getLatency(), config.getPingTextFormatString(), position);
 
-        MutableComponent latencyText = Component.literal(String.format(config.getPingTextFormatString(), latency))
-                .setStyle(Style.EMPTY.withColor(PingColors.getColor(latency)));
-
-        Pair<Component, Component> textComponents = switch (config.getPingTextPosition()) {
-            case Left -> new Pair<>(latencyText, original);
-            case Right -> new Pair<>(original, latencyText);
-        };
-
-        Component newText = Component.literal("")
-                .append(textComponents.getA())
-                .append(" ")
-                .append(textComponents.getB());
+        Component newText = position == PingTextPosition.Left
+                ? Component.empty().append(latencyText).append(original)
+                : Component.empty().append(original).append(latencyText);
 
         cir.setReturnValue(newText);
     }

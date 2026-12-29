@@ -25,6 +25,7 @@ The configuration can be edited in-game if [Mod Menu](https://modrinth.com/mod/m
 | `enabled`              | `boolean`       | `true`        | Whether ping nametags are enabled or not.                                                                          |
 | `pingTextPosition`     | `Left \| Right` | `Right`       | The position of the ping text placed next to the name.                                                             |
 | `pingTextFormatString` | `String`        | `"(%dms)"`    | The format string for ping text. Must include a `%d`, which will be replaced dynamically by the actual ping value. |
+| `toggleKey`            | `Key`           | `G`           | The key that toggles ping nametags. Can also be changed in the vanilla Controls menu.                              |
 
 # Demo
 ![demo](https://cdn.modrinth.com/data/cached_images/a7e1f326ce4493234d5c30bba51e88491f8f8138.png)

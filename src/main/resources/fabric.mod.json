@@ -9,9 +9,8 @@
     "Teashoe"
   ],
   "contact": {
-    "homepage": "",
     "sources": "https://github.com/Teashoe/NameTagPing",
-    "issues": ""
+    "issues": "https://github.com/Teashoe/NameTagPing/issues"
   },
 
   "license": "MIT",
@@ -34,12 +33,12 @@
   "depends": {
     "minecraft": ">=26.3 <26.4",
     "java": ">=25",
-    "fabricloader": ">=0.19.5",
-    "fabric-api": ">=0.161.0",
-    "cloth-config2": ">=26.3.158"
+    "fabricloader": ">=0.20.1",
+    "fabric-api": ">=0.170.0",
+    "cloth-config2": ">=26.3.172"
   },
   "recommends": {
-    "modmenu": ">=21.0.0"
+    "modmenu": ">=21.0.3"
   },
   "custom": {
     "modmenu:clientsideOnly": true

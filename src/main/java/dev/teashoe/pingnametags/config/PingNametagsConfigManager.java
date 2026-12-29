@@ -5,10 +5,11 @@ import dev.teashoe.pingnametags.PingNametagsClientMod;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.BufferedReader;
-import java.io.BufferedWriter;
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -32,35 +33,46 @@ public class PingNametagsConfigManager {
 
     public static PingNametagsConfig init() {
         configFile = FabricLoader.getInstance().getConfigDir().toAbsolutePath().resolve(PingNametagsClientMod.MOD_ID + ".json");
-        if(!Files.exists(configFile)) {
+        config = load();
+        if (!Files.exists(configFile)) {
             PingNametagsClientMod.LOGGER.info(String.format("creating %s config file ({})", PingNametagsClientMod.MOD_ID), configFile::getFileName);
-            save().join();
+            save();
         }
-        load().thenApply(c -> config = c).join();
-        return Objects.requireNonNull(config, "failed to init config");
+        return config;
     }
 
-    public static CompletableFuture<PingNametagsConfig> load() {
-        return CompletableFuture.supplyAsync(() -> {
-            try(BufferedReader reader = Files.newBufferedReader(configFile)) {
-                return GSON.fromJson(reader, PingNametagsConfig.class);
-            } catch (IOException | JsonParseException e) {
-                PingNametagsClientMod.LOGGER.error("unable to read config file, restoring defaults", e);
-                save();
-                return new PingNametagsConfig();
-            }
-        }, EXECUTOR);
+    private static PingNametagsConfig load() {
+        if (!Files.exists(configFile)) {
+            return new PingNametagsConfig();
+        }
+        try (BufferedReader reader = Files.newBufferedReader(configFile)) {
+            return Objects.requireNonNullElseGet(GSON.fromJson(reader, PingNametagsConfig.class), PingNametagsConfig::new);
+        } catch (IOException | JsonParseException e) {
+            PingNametagsClientMod.LOGGER.error("unable to read config file, restoring defaults", e);
+            config = new PingNametagsConfig();
+            save();
+            return config;
+        }
     }
 
     public static CompletableFuture<Void> save() {
         PingNametagsClientMod.LOGGER.trace(String.format("saving %s config file to {}", PingNametagsClientMod.MOD_ID), configFile);
-        return CompletableFuture.runAsync(() -> {
-            try(BufferedWriter writer = Files.newBufferedWriter(configFile)) {
-                GSON.toJson(Optional.ofNullable(config).orElseGet(PingNametagsConfig::new), writer);
-            } catch (IOException | JsonIOException e) {
-                PingNametagsClientMod.LOGGER.error("unable to write config file", e);
+        String json = GSON.toJson(Optional.ofNullable(config).orElseGet(PingNametagsConfig::new));
+        return CompletableFuture.runAsync(() -> write(json), EXECUTOR);
+    }
+
+    private static void write(String json) {
+        Path tempFile = configFile.resolveSibling(configFile.getFileName() + ".tmp");
+        try {
+            Files.writeString(tempFile, json);
+            try {
+                Files.move(tempFile, configFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(tempFile, configFile, StandardCopyOption.REPLACE_EXISTING);
             }
-        }, EXECUTOR);
+        } catch (IOException e) {
+            PingNametagsClientMod.LOGGER.error("unable to write config file", e);
+        }
     }
 
     public static void shutdown() {

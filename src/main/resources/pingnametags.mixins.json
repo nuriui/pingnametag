@@ -6,7 +6,8 @@
   "mixins": [
   ],
   "client": [
-    "PingNametagsRenderMixin"
+    "PingNametagsRenderMixin",
+    "TabListUpdateMixin"
   ],
   "injectors": {
     "defaultRequire": 1

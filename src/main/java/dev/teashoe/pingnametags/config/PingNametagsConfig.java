@@ -6,7 +6,8 @@ import me.shedaniel.clothconfig2.api.ConfigBuilder;
 import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
+import java.util.IllegalFormatException;
+import java.util.Locale;
 import java.util.Optional;
 
 public class PingNametagsConfig {
@@ -14,17 +15,14 @@ public class PingNametagsConfig {
 
     private static final PingTextPosition DEFAULT_PING_TEXT_POSITION = PingTextPosition.Right;
 
-    private static final String DEFAULT_PING_TEXT_FORMAT_STRING = "(%dms)";
+    public static final String DEFAULT_PING_TEXT_FORMAT_STRING = "(%dms)";
 
     private static final String DEFAULT_TOGGLE_KEY_NAME = "key.keyboard.g";
 
-    @NotNull
     private boolean enabled = DEFAULT_ENABLED;
 
-    @NotNull
     private PingTextPosition pingTextPosition = DEFAULT_PING_TEXT_POSITION;
 
-    @NotNull
     private String pingTextFormatString = DEFAULT_PING_TEXT_FORMAT_STRING;
 
     private String toggleKey = DEFAULT_TOGGLE_KEY_NAME;
@@ -32,39 +30,40 @@ public class PingNametagsConfig {
     static Screen createConfigScreen(Screen parent) {
         ConfigBuilder builder = ConfigBuilder.create()
                 .setParentScreen(parent)
-                .setTitle(Component.translatable(String.format("config.%s.title", PingNametagsClientMod.MOD_ID)));
+                .setTitle(translatable("title"));
 
         PingNametagsConfig config = PingNametagsConfigManager.getConfig();
+        ConfigEntryBuilder entryBuilder = builder.entryBuilder();
 
-        builder.getOrCreateCategory(Component.literal("general"))
-                .addEntry(ConfigEntryBuilder.create()
-                        .startBooleanToggle(Component.translatable(String.format("config.%s.enabled", PingNametagsClientMod.MOD_ID)), config.getEnabled())
+        builder.getOrCreateCategory(translatable("category.general"))
+                .addEntry(entryBuilder
+                        .startBooleanToggle(translatable("enabled"), config.getEnabled())
                         .setDefaultValue(DEFAULT_ENABLED)
-                        .setTooltip(Component.translatable(String.format("config.%s.enabled.description", PingNametagsClientMod.MOD_ID)))
+                        .setTooltip(translatable("enabled.description"))
                         .setSaveConsumer(b -> config.enabled = b)
                         .build())
-                .addEntry(ConfigEntryBuilder.create()
-                        .startKeyCodeField(Component.translatable(String.format("config.%s.toggleEnabledKey", PingNametagsClientMod.MOD_ID)), config.getToggleKey())
+                .addEntry(entryBuilder
+                        .startKeyCodeField(translatable("toggleEnabledKey"), PingNametagsClientMod.getBoundToggleKey())
                         .setDefaultValue(InputConstants.getKey(DEFAULT_TOGGLE_KEY_NAME))
-                        .setTooltip(Component.translatable(String.format("config.%s.toggleEnabledKey.description", PingNametagsClientMod.MOD_ID)))
+                        .setTooltip(translatable("toggleEnabledKey.description"))
                         .setKeySaveConsumer(key -> {
                             config.toggleKey = key.getName();
                             PingNametagsClientMod.setToggleKey(key);
                         })
                         .build())
-                .addEntry(ConfigEntryBuilder.create()
-                        .startEnumSelector(Component.translatable(String.format("config.%s.pingTextPosition", PingNametagsClientMod.MOD_ID)), PingTextPosition.class, config.getPingTextPosition())
+                .addEntry(entryBuilder
+                        .startEnumSelector(translatable("pingTextPosition"), PingTextPosition.class, config.getPingTextPosition())
                         .setDefaultValue(DEFAULT_PING_TEXT_POSITION)
-                        .setTooltip(Component.translatable(String.format("config.%s.pingTextPosition.description", PingNametagsClientMod.MOD_ID)))
+                        .setTooltip(translatable("pingTextPosition.description"))
                         .setSaveConsumer(p -> config.pingTextPosition = p)
                         .build())
-                .addEntry(ConfigEntryBuilder.create()
-                        .startStrField(Component.translatable(String.format("config.%s.pingTextFormatString", PingNametagsClientMod.MOD_ID)), config.getPingTextFormatString())
+                .addEntry(entryBuilder
+                        .startStrField(translatable("pingTextFormatString"), config.getPingTextFormatString())
                         .setDefaultValue(DEFAULT_PING_TEXT_FORMAT_STRING)
-                        .setTooltip(Component.literal("The format string for ping text. Must include a %d, which will be replaced dynamically by the actual ping value."))
-                        .setErrorSupplier(s -> s.contains("%d")
+                        .setTooltip(translatable("pingTextFormatString.description"))
+                        .setErrorSupplier(s -> isValidFormatString(s)
                                 ? Optional.empty()
-                                : Optional.of(Component.literal("Format string must contain %d.")))
+                                : Optional.of(translatable("pingTextFormatString.error")))
                         .setSaveConsumer(s -> config.pingTextFormatString = s)
                         .build());
 
@@ -73,21 +72,43 @@ public class PingNametagsConfig {
         return builder.build();
     }
 
+    private static Component translatable(String key) {
+        return Component.translatable("config." + PingNametagsClientMod.MOD_ID + "." + key);
+    }
+
     public boolean getEnabled() {
         return enabled;
     }
 
     public PingTextPosition getPingTextPosition() {
-        return pingTextPosition;
+        return pingTextPosition != null ? pingTextPosition : DEFAULT_PING_TEXT_POSITION;
     }
 
     public String getPingTextFormatString() {
-        return pingTextFormatString;
+        return pingTextFormatString != null ? pingTextFormatString : DEFAULT_PING_TEXT_FORMAT_STRING;
+    }
+
+    public static boolean isValidFormatString(String formatString) {
+        if (formatString == null) {
+            return false;
+        }
+        try {
+            return !String.format(Locale.ROOT, formatString, 0).equals(String.format(Locale.ROOT, formatString, 1));
+        } catch (IllegalFormatException e) {
+            return false;
+        }
     }
 
     public InputConstants.Key getToggleKey() {
-        if (toggleKey == null) toggleKey = DEFAULT_TOGGLE_KEY_NAME;
-        return InputConstants.getKey(toggleKey);
+        if (toggleKey != null) {
+            try {
+                return InputConstants.getKey(toggleKey);
+            } catch (IllegalArgumentException e) {
+                PingNametagsClientMod.LOGGER.warn("unknown toggle key '{}' in config, falling back to {}", toggleKey, DEFAULT_TOGGLE_KEY_NAME);
+            }
+        }
+        toggleKey = DEFAULT_TOGGLE_KEY_NAME;
+        return InputConstants.getKey(DEFAULT_TOGGLE_KEY_NAME);
     }
 
     public void toggleEnabled() {
